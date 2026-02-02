@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nikhil Verma - Retro OS Portfolio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --lcd-bg: #5c948d; 
+            --lcd-fg: #0a1c1a; 
+            --scanline: rgba(0, 0, 0, 0.12);
+            --grid-size: 90px;
+            --win-border: 2px;
+            --active-border: #0a1c1a;
+            --inactive-border: rgba(10, 28, 26, 0.5);
+        }
+
+        body.dark-theme {
+            --lcd-bg: #0a1c1a;
+            --lcd-fg: #5c948d;
+            --active-border: #5c948d;
+            --inactive-border: rgba(92, 148, 141, 0.5);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-drag: none;
+            image-rendering: pixelated;
+            scroll-behavior: auto !important;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #1a1a1a;
+            overflow: hidden;
+            font-family: 'VT323', monospace;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .screen-glass {
+            position: relative;
+            width: 96vw;
+            height: 94vh;
+            max-width: 1400px;
+            max-height: 900px;
+            background: var(--lcd-bg);
+            overflow: hidden;
+            border: 18px solid #2a2a2a;
+            border-radius: 8px;
+            box-shadow: 
+                inset 0 0 20px rgba(0,0,0,0.4),
+                0 10px 40px rgba(0,0,0,0.6);
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        .scanlines {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, var(--scanline) 50%);
+            background-size: 100% 3px;
+        }
+        .flicker {
+            animation: soft-flicker 0.15s infinite;
+            background: rgba(255, 255, 255, 0.01);
+        }
+        @keyframes soft-flicker {
+            0% { opacity: 0.98; } 50% { opacity: 1; } 100% { opacity: 0.99; }
+        }
+
+        .system-bar {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 38px;
+            padding: 0 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--lcd-fg);
+            border-bottom: 2px solid var(--lcd-fg);
+            background: var(--lcd-bg);
+            z-index: 900;
+            font-size: 18px;
+        }
+
+        .system-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .system-name {
+            font-size: 16px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        .system-version {
+            font-size: 13px;
+            opacity: 0.7;
+        }
+
+        .system-bar-center {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .sys-time, .sys-date {
+            cursor: pointer;
+            padding: 3px 8px;
+            position: relative;
+        }
+        .sys-time:hover, .sys-date:hover {
+            background: var(--lcd-fg);
+            color: var(--lcd-bg);
+        }
+
+        .system-bar-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-indicator {
+            font-size: 13px;
+            opacity: 0.8;
+        }
+
+        .time-panel, .calendar-panel {
+            position: absolute;
+            background: var(--lcd-bg);
+            border: 2px solid var(--lcd-fg);
+            padding: 12px;
+            z-index: 950;
+            box-shadow: 4px 4px 0 var(--lcd-fg);
+            display: none;
+        }
+
+        .time-panel {
+            width: 180px;
+        }
+
+        .time-panel-title {
+            font-size: 16px;
+            margin-bottom: 8px;
+            text-align: center;
+            border-bottom: 1px solid var(--lcd-fg);
+        }
+
+        .time-inputs {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+            margin-top: 8px;
+        }
+
+        .time-input {
+            width: 50px;
+            background: var(--lcd-bg);
+            border: 1px solid var(--lcd-fg);
+            color: var(--lcd-fg);
+            font-family: 'VT323', monospace;
+            font-size: 20px;
+            text-align: center;
+            padding: 4px;
+        }
+
+        .time-input:focus {
+            outline: 2px solid var(--lcd-fg);
+        }
+
+        .calendar-panel {
+            width: 240px;
+        }
+
+        .calendar-header {
+            text-align: center;
+            font-size: 18px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--lcd-fg);
+            padding-bottom: 4px;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+
+        .calendar-day {
+            text-align: center;
+            padding: 4px;
+            font-size: 16px;
+        }
+
+        .calendar-day.header {
+            font-weight: bold;
+            border-bottom: 1px solid var(--lcd-fg);
+        }
+
+        .calendar-day.today {
+            background: var(--lcd-fg);
+            color: var(--lcd-bg);
+            font-weight: bold;
+        }
+
+        .calendar-day.empty {
+            opacity: 0.3;
+        }
+
+        .taskbar {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%; height: 36px;
+            padding: 0 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--lcd-fg);
+            border-top: 2px solid var(--lcd-fg);
+            background: var(--lcd-bg);
+            z-index: 900;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
+        .taskbar::-webkit-scrollbar {
+            height: 4px;
+        }
+
+        .taskbar::-webkit-scrollbar-track {
+            background: var(--lcd-bg);
+        }
+
+        .taskbar::-webkit-scrollbar-thumb {
+            background: var(--lcd-fg);
+        }
+
+        .taskbar-item {
+            padding: 4px 10px;
+            border: 1px solid var(--lcd-fg);
+            cursor: pointer;
+            font-size: 15px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            background: var(--lcd-bg);
+        }
+
+        .taskbar-item:hover {
+            background: var(--lcd-fg);
+            color: var(--lcd-bg);
+        }
+
+        .taskbar-item.active {
+            background: var(--lcd-fg);
+            color: var(--lcd-bg);
+            border: 2px solid var(--lcd-fg);
+        }
+
+        .taskbar-app {
+            padding: 6px 12px;
+            border: 1px solid var(--lcd-fg);
+            cursor: pointer;
+            font-size: 14px;
+            background: var(--lcd-bg);
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .taskbar-app:hover {
+            background: var(--lcd-fg);
+            color: var(--lcd-bg);
+        }
+
+        .taskbar-separator {
+            width: 2px;
+            height: 24px;
+            background: var(--lcd-fg);
+            margin: 0 8px;
+            flex-shrink: 0;
+        }
+
+        .taskbar-windows {
+            display: flex;
+            gap: 6px;
+            flex: 1;
+            overflow-x: auto;
+        }
+
+
+        .wallpaper {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+        }
+        .wallpaper svg {
+            position: relative;
+            z-index: 2;
+        }
+        .mtn { fill: var(--lcd-fg); }
+        .stars circle { fill: var(--lcd-fg); }
+
+        .desktop {
+            position: relative;
+            width: 100%;
+            height: calc(100% - 74px);
+            margin-top: 38px;
+            z-index: 10;
+            overflow: hidden;
+        }
+
+        .greeting {
+            position: absolute;
+            bottom: 12px;
+            right: 18px;
+            color: var(--lcd-fg);
+            font-size: 24px;
+            z-index: 5;
+            opacity: 0.8;
+            pointer-events: none;
+        }
+        .greeting span {
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink { 50% { visibility: hidden; } }
+
+        .icon {
+            width: var(--grid-size);
+            height: var(--grid-size);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: absolute;
+            z-index: 20;
+        }
+        .icon:hover { outline: 1px dashed var(--lcd-fg); }
+        .icon.dragging { opacity: 0.6; z-index: 2000; cursor: move; }
+        .icon.minimized-active { outline: 2px solid var(--lcd-fg); background: rgba(0,0,0,0.05); }
+        
+        .icon svg { width: 44px; height: 44px; fill: var(--lcd-fg); pointer-events: none; }
+        .icon span {
+            font-size: 16px;
+            color: var(--lcd-fg);
+            background: var(--lcd-bg);
+            padding: 0 4px;
+            margin-top: 4px;
+            text-align: center;
+            display: block;
+            max-width: 85px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        .window {
+            position: absolute;
+            background: var(--lcd-bg);
+            border: var(--win-border) solid var(--inactive-border);
+            z-index: 500;
+            display: none;
+            flex-direction: column;
+            width: 520px;
+            height: 420px;
+            max-width: 95%;
+            max-height: calc(100% - 10px);
+            box-shadow: 4px 4px 0 rgba(0,0,0,0.1);
+        }
+        .window.active {
+            border-color: var(--active-border);
+            box-shadow: 4px 4px 0 var(--lcd-fg);
+        }
+        .window.maximized {
+            width: 100% !important;
+            height: 100% !important;
+            left: 0 !important;
+            top: 0 !important;
+            max-width: 100%;
+            max-height: 100%;
+        }
+        .window-header {
+            background: var(--lcd-fg);
+            color: var(--lcd-bg);
+            padding: 6px 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: move;
+            flex-shrink: 0;
+        }
+        .window-title { font-size: 18px; text-transform: uppercase; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .window-controls { display: flex; gap: 6px; }
+        .win-btn { 
+            cursor: pointer; font-weight: bold; padding: 0 6px; 
+            border: 1px solid var(--lcd-bg); line-height: 1.2; font-size: 14px;
+        }
+        .win-btn:hover { background: var(--lcd-bg); color: var(--lcd-fg); }
+
+        .window-content {
+            padding: 14px;
+            color: var(--lcd-fg);
+            font-size: 18px;
+            overflow-y: auto;
+            line-height: 1.4;
+            flex-grow: 1;
+        }
+
+        .resize-handle {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 16px;
+            height: 16px;
+            cursor: nwse-resize;
+            background: linear-gradient(135deg, transparent 60%, var(--lcd-fg) 60%);
+            z-index: 10;
+        }
+
+        h2 { margin: 0 0 10px 0; font-size: 24px; text-decoration: underline; text-transform: uppercase; }
+        .section-title { font-weight: bold; margin-top: 20px; display: block; border-bottom: 1px solid var(--lcd-fg); margin-bottom: 8px; }
+        .bullet { display: block; padding-left: 12px; position: relative; margin-top: 6px; }
+        .bullet::before { content: "- "; position: absolute; left: 0; }
+        .project-block { margin-bottom: 24px; border: 1px dashed var(--lcd-fg); padding: 14px; }
+        
+        .window-content::-webkit-scrollbar { width: 8px; }
+        .window-content::-webkit-scrollbar-track { background: var(--lcd-bg); border-left: 1px solid var(--lcd-fg); }
+        .window-content::-webkit-scrollbar-thumb { background: var(--lcd-fg); border: 1px solid var(--lcd-bg); }
+
+        .noise {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 250 250' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            opacity: 0.05; pointer-events: none; z-index: 1001;
+        }
+
+        a { color: var(--lcd-fg); text-decoration: underline; }
+        a:hover { font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="screen-glass">
+        <div class="overlay scanlines"></div>
+        <div class="overlay flicker"></div>
+        <div class="noise"></div>
+
+        <div class="system-bar">
+            <div class="system-bar-left">
+                <div style="display:flex; align-items:flex-end; gap:2px;">
+                    <div style="width:3px; height:7px; background:var(--lcd-fg)"></div>
+                    <div style="width:3px; height:11px; background:var(--lcd-fg)"></div>
+                    <div style="width:3px; height:15px; background:var(--lcd-fg)"></div>
+                    <div style="width:3px; height:19px; background:var(--lcd-fg)"></div>
+                </div>
+                <span class="system-name">NIKHIL VERMA · PORTFOLIO OS</span>
+                <span class="system-version">v1.0</span>
+            </div>
+            <div class="system-bar-center">
+                <div class="sys-time" id="sys-time">00:00</div>
+                <div>|</div>
+                <div class="sys-date" id="sys-date">01 JAN 2026</div>
+            </div>
+            <div class="system-bar-right">
+                <span class="status-indicator">ONLINE</span>
+                <div style="width:28px; height:12px; border:2px solid var(--lcd-fg); position:relative; padding: 1px;">
+                    <div style="width:85%; height:100%; background:var(--lcd-fg)"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="time-panel" id="time-panel">
+            <div class="time-panel-title">SET TIME</div>
+            <div class="time-inputs">
+                <input type="number" class="time-input" id="hour-input" min="0" max="23" value="00">
+                <span>:</span>
+                <input type="number" class="time-input" id="minute-input" min="0" max="59" value="00">
+            </div>
+        </div>
+
+        <div class="calendar-panel" id="calendar-panel">
+            <div class="calendar-header" id="calendar-header">JAN 2026</div>
+            <div class="calendar-grid" id="calendar-grid"></div>
+        </div>
+
+        <div class="wallpaper">
+            <svg width="100%" height="100%" viewBox="0 0 800 600" preserveAspectRatio="none">
+                <circle cx="687" cy="100" r="32" fill="currentColor" opacity="0.6" class="stars"/>
+                <g class="stars">
+                    <circle cx="80" cy="60" r="1.2"/><circle cx="220" cy="140" r="1.8"/><circle cx="380" cy="80" r="1.2"/>
+                    <circle cx="40" cy="200" r="1.2"/><circle cx="520" cy="50" r="1.8"/><circle cx="720" cy="180" r="1.2"/>
+                </g>
+                <path class="mtn" d="M0,600 L180,300 L350,550 L500,200 L680,500 L800,250 L800,600 Z" opacity="0.5"/>
+                <path class="mtn" d="M0,600 L120,400 L280,580 L420,350 L580,580 L720,300 L800,550 L800,600 Z" />
+            </svg>
+        </div>
+
+        <div class="desktop" id="desktop">
+            <div class="greeting" id="greeting">HI :)<span>_</span></div>
+
+            <div class="icon" data-win="win-about" id="icon-about">
+                <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                <span>ABOUT</span>
+            </div>
+            <div class="icon" data-win="win-skills" id="icon-skills">
+                <svg viewBox="0 0 24 24"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.5 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>
+                <span>SKILLS</span>
+            </div>
+            <div class="icon" data-win="win-projects" id="icon-projects">
+                <svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z"/></svg>
+                <span>PROJECTS</span>
+            </div>
+            <div class="icon" data-win="win-exp" id="icon-exp">
+                <svg viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4c-1.1 0-1.99.9-1.99 2L2 19c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-6 0h-4V4h4v2z"/></svg>
+                <span>EXP</span>
+            </div>
+            <div class="icon" data-win="win-edu" id="icon-edu">
+                <svg viewBox="0 0 24 24"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+                <span>EDU</span>
+            </div>
+            <div class="icon" data-win="win-achievements" id="icon-achievements">
+                <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                <span>AWARDS</span>
+            </div>
+            <div class="icon" data-win="win-certs" id="icon-certs">
+                <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+                <span>CERTS</span>
+            </div>
+            <div class="icon" data-win="win-contact" id="icon-contact">
+                <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+                <span>CONTACT</span>
+            </div>
+            <div class="icon" id="icon-theme">
+                <svg viewBox="0 0 24 24"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.88c3.39.49 6 3.39 6 6.88 0 3.49-2.61 6.39-6 6.88V4.12z"/></svg>
+                <span>THEME</span>
+            </div>
+
+            <div class="window" id="win-about">
+                <div class="window-header">
+                    <span class="window-title">USER_PROFILE</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-about">_</span>
+                        <span class="win-btn" data-max="win-about">□</span>
+                        <span class="win-btn" data-close="win-about">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <h2>Nikhil Verma</h2>
+                    <p>LOCATION: Indore, MP, India</p>
+                    <p>Computer Science undergraduate with strong Python skills and hands-on experience building backend and AI-driven applications. Experienced in REST APIs, computer vision, applied machine learning, and system reliability. Comfortable debugging real-world systems and improving stability.</p>
+                    <span class="section-title">CORE FOCUS</span>
+                    <span class="bullet">Backend Development</span>
+                    <span class="bullet">AI-driven Applications</span>
+                    <span class="bullet">Computer Vision</span>
+                    <span class="bullet">Applied Machine Learning</span>
+                    <span class="bullet">System Reliability & Debugging</span>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-skills">
+                <div class="window-header">
+                    <span class="window-title">SKILLS.LOG</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-skills">_</span>
+                        <span class="win-btn" data-max="win-skills">□</span>
+                        <span class="win-btn" data-close="win-skills">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <span class="section-title">LANGUAGES</span>
+                    <p>Python, Java, C++, C, JavaScript</p>
+                    <span class="section-title">AI / ML</span>
+                    <p>PyTorch, scikit-learn, OpenCV, MediaPipe, NumPy, Pandas, Matplotlib</p>
+                    <span class="section-title">BACKEND & APIs</span>
+                    <p>Flask, FastAPI, REST APIs, Socket.io, Supabase</p>
+                    <span class="section-title">DATABASES</span>
+                    <p>MySQL, MongoDB, SQLite</p>
+                    <span class="section-title">TOOLS</span>
+                    <p>Git, GitHub, FFmpeg, Mapbox GL, Linux fundamentals, Bash (basic)</p>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-projects">
+                <div class="window-header">
+                    <span class="window-title">PROJECT_DIR</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-projects">_</span>
+                        <span class="win-btn" data-max="win-projects">□</span>
+                        <span class="win-btn" data-close="win-projects">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <div class="project-block">
+                        <strong>Fruit Ninja — AI Hand Controlled</strong><br>
+                        <p>Real-time hand tracking game using computer vision and gesture recognition.</p>
+                        <span class="section-title">TECH STACK</span>
+                        <p>Python, OpenCV, MediaPipe, Pygame</p>
+                        <span class="section-title">HIGHLIGHTS</span>
+                        <span class="bullet">Real-time hand tracking using MediaPipe</span>
+                        <span class="bullet">Gesture-based slicing gameplay</span>
+                        <span class="bullet">Improved detection accuracy and reduced input lag</span>
+                        <p style="margin-top:10px;">GitHub: <a href="https://github.com/devnickverma/Fruite_Ninja_Using_OpenCV" target="_blank">devnickverma/Fruite_Ninja_Using_OpenCV</a></p>
+                    </div>
+                    <div class="project-block">
+                        <strong>NarrateIt — Manga Narrator</strong><br>
+                        <p>AI-based manga narration system that converts manga pages into narrated videos.</p>
+                        <span class="section-title">TECH STACK</span>
+                        <p>Python, Flask, Gemini API, FFmpeg</p>
+                        <span class="section-title">HIGHLIGHTS</span>
+                        <span class="bullet">Multi-stage pipeline: image → script → TTS → video</span>
+                        <span class="bullet">Reduced failures using retry logic and structured error handling</span>
+                        <span class="bullet">AI-powered script generation for manga panels</span>
+                        <p style="margin-top:10px;">GitHub: <a href="https://github.com/devnickverma/NarrateIt" target="_blank">devnickverma/NarrateIt</a></p>
+                    </div>
+                    <div class="project-block">
+                        <strong>NagarMitram — Civic Issue Platform</strong><br>
+                        <p>Real-time civic issue reporting platform with GPS tracking and admin dashboard.</p>
+                        <span class="section-title">TECH STACK</span>
+                        <p>React Native, Next.js, Supabase</p>
+                        <span class="section-title">HIGHLIGHTS</span>
+                        <span class="bullet">Civic issue reporting with GPS and images</span>
+                        <span class="bullet">Real-time updates using Supabase</span>
+                        <span class="bullet">Admin dashboard for analytics and monitoring</span>
+                        <p style="margin-top:10px;">GitHub Dashboard: <a href="https://github.com/devnickverma/NagarMitram__Dashboard" target="_blank">devnickverma/NagarMitram__Dashboard</a></p>
+                        <p>GitHub User App: <a href="https://github.com/devnickverma/NagarMitram_UserApp" target="_blank">devnickverma/NagarMitram_UserApp</a></p>
+                    </div>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-exp">
+                <div class="window-header">
+                    <span class="window-title">EXPERIENCE</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-exp">_</span>
+                        <span class="win-btn" data-max="win-exp">□</span>
+                        <span class="win-btn" data-close="win-exp">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <p><strong>Software Developer Intern</strong><br>Indew Technology Pvt. Ltd.<br>Jul 2025 - Aug 2025</p>
+                    <span class="bullet">Python backend development</span>
+                    <span class="bullet">REST API integration</span>
+                    <span class="bullet">Reliability and debugging improvements</span>
+                    <hr style="border:1px dashed var(--lcd-fg); margin:18px 0;">
+                    <p><strong>Web Development Intern</strong><br>TechnoHacks Solutions Pvt. Ltd.<br>Jun 2024 - Jul 2024</p>
+                    <span class="bullet">Backend APIs</span>
+                    <span class="bullet">JavaScript & React integration</span>
+                    <span class="bullet">Testing and debugging</span>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-edu">
+                <div class="window-header">
+                    <span class="window-title">EDUCATION</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-edu">_</span>
+                        <span class="win-btn" data-max="win-edu">□</span>
+                        <span class="win-btn" data-close="win-edu">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <p><strong>B.Tech in Computer Science Engineering</strong><br>Prestige Institute of Engineering Management & Research, Indore<br>Nov 2022 - Jun 2026<br>CGPA: 6.69 / 10</p>
+                    <hr style="border:1px dashed var(--lcd-fg); margin:18px 0;">
+                    <p><strong>12th (PCM) — MP Board</strong><br>79.40%</p>
+                    <hr style="border:1px dashed var(--lcd-fg); margin:18px 0;">
+                    <p><strong>10th — MP Board</strong><br>77.50%</p>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-achievements">
+                <div class="window-header">
+                    <span class="window-title">ACHIEVEMENTS</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-achievements">_</span>
+                        <span class="win-btn" data-max="win-achievements">□</span>
+                        <span class="win-btn" data-close="win-achievements">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <h2>Awards & Leadership</h2>
+                    <span class="bullet">🥈 2nd Place — TechXLR8 Hackathon (GDG on Campus PIEMR & AI Club)</span>
+                    <span class="bullet">🎯 Finalist — TechNova 2025 National-Level Hackathon (ESSPL)</span>
+                    <span class="bullet">🥈 2nd Place — Poster Presentation on Engineer's Day (PIEMR)</span>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-certs">
+                <div class="window-header">
+                    <span class="window-title">CERTIFICATIONS</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-certs">_</span>
+                        <span class="win-btn" data-max="win-certs">□</span>
+                        <span class="win-btn" data-close="win-certs">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <h2>Programs & Certifications</h2>
+                    <span class="bullet">Applications of AI for Anomaly Detection — NVIDIA</span>
+                    <span class="bullet">McKinsey Forward Program — Structured Problem Solving & Communication</span>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-contact">
+                <div class="window-header">
+                    <span class="window-title">CONTACT</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-contact">_</span>
+                        <span class="win-btn" data-max="win-contact">□</span>
+                        <span class="win-btn" data-close="win-contact">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <h2>Get In Touch</h2>
+                    <p>Email: <a href="mailto:devnickverma@gmail.com">devnickverma@gmail.com</a></p>
+                    <p>GitHub: <a href="https://github.com/devnickverma" target="_blank">github.com/devnickverma</a></p>
+                    <p>LinkedIn: <a href="https://linkedin.com/in/devnickverma" target="_blank">linkedin.com/in/devnickverma</a></p>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-terminal">
+                <div class="window-header">
+                    <span class="window-title">TERMINAL</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-terminal">_</span>
+                        <span class="win-btn" data-max="win-terminal">□</span>
+                        <span class="win-btn" data-close="win-terminal">X</span>
+                    </div>
+                </div>
+                <div class="window-content" id="terminal-content" style="font-family: 'VT323', monospace; font-size: 16px;">
+                    <div id="terminal-output">$ Type 'help' for commands<br><br></div>
+                    <div style="display: flex; align-items: center;">
+                        <span>$ </span>
+                        <input type="text" id="terminal-input" style="flex: 1; background: transparent; border: none; color: var(--lcd-fg); font-family: 'VT323', monospace; font-size: 16px; outline: none; margin-left: 5px;">
+                    </div>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-notes">
+                <div class="window-header">
+                    <span class="window-title">NOTES</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-notes">_</span>
+                        <span class="win-btn" data-max="win-notes">□</span>
+                        <span class="win-btn" data-close="win-notes">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <textarea id="notes-textarea" style="width: 100%; height: 100%; background: transparent; border: 1px solid var(--lcd-fg); color: var(--lcd-fg); font-family: 'VT323', monospace; font-size: 18px; padding: 10px; resize: none; outline: none;" placeholder="Type your notes here..."></textarea>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-browser">
+                <div class="window-header">
+                    <span class="window-title">BROWSER</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-browser">_</span>
+                        <span class="win-btn" data-max="win-browser">□</span>
+                        <span class="win-btn" data-close="win-browser">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <h2>Quick Links</h2>
+                    <p><a href="https://github.com/devnickverma" target="_blank">GitHub Profile</a></p>
+                    <p><a href="https://linkedin.com/in/devnickverma" target="_blank">LinkedIn Profile</a></p>
+                    <p><a href="mailto:devnickverma@gmail.com">Email Me</a></p>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+            <div class="window" id="win-settings">
+                <div class="window-header">
+                    <span class="window-title">SETTINGS</span>
+                    <div class="window-controls">
+                        <span class="win-btn" data-min="win-settings">_</span>
+                        <span class="win-btn" data-max="win-settings">□</span>
+                        <span class="win-btn" data-close="win-settings">X</span>
+                    </div>
+                </div>
+                <div class="window-content">
+                    <h2>System Settings</h2>
+                    <span class="section-title">APPEARANCE</span>
+                    <p><button id="theme-toggle-btn" style="background: var(--lcd-fg); color: var(--lcd-bg); border: 2px solid var(--lcd-fg); padding: 8px 16px; font-family: 'VT323', monospace; font-size: 18px; cursor: pointer;">TOGGLE THEME</button></p>
+                    <span class="section-title">SYSTEM INFO</span>
+                    <p>OS: PORTFOLIO OS v1.0</p>
+                    <p>User: NIKHIL VERMA</p>
+                    <p>Status: ONLINE</p>
+                </div>
+                <div class="resize-handle"></div>
+            </div>
+
+        </div>
+
+        <div class="taskbar" id="taskbar">
+            <div class="taskbar-app" data-app="projects">FILES</div>
+            <div class="taskbar-app" data-app="terminal">TERMINAL</div>
+            <div class="taskbar-app" data-app="notes">NOTES</div>
+            <div class="taskbar-app" data-app="browser">BROWSER</div>
+            <div class="taskbar-app" data-app="settings">SETTINGS</div>
+            <div class="taskbar-separator"></div>
+            <div class="taskbar-windows" id="taskbar-windows"></div>
+        </div>
+    </div>
+
+    <script>
+        const GRID_SIZE = 90;
+        const DRAG_THRESHOLD = 7;
+        const desktop = document.getElementById('desktop');
+        const taskbar = document.getElementById('taskbar');
+        const icons = Array.from(document.querySelectorAll('.icon'));
+        const greeting = document.getElementById('greeting');
+        const sysTime = document.getElementById('sys-time');
+        const sysDate = document.getElementById('sys-date');
+        const timePanel = document.getElementById('time-panel');
+        const calendarPanel = document.getElementById('calendar-panel');
+        const hourInput = document.getElementById('hour-input');
+        const minuteInput = document.getElementById('minute-input');
+        let zIndexCounter = 1000;
+        let occupiedCells = new Map();
+        let activeWindow = null;
+        let timeOffset = 0;
+        let windowStates = {};
+
+        const monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+        const dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+        function getAdjustedTime() {
+            return new Date(Date.now() + timeOffset);
+        }
+
+        function updateClock() {
+            const now = getAdjustedTime();
+            const hours = now.getHours().toString().padStart(2, '0');
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const day = now.getDate().toString().padStart(2, '0');
+            const month = monthNames[now.getMonth()];
+            const year = now.getFullYear();
+            
+            sysTime.innerText = `${hours}:${minutes}`;
+            sysDate.innerText = `${day} ${month} ${year}`;
+        }
+
+        setInterval(updateClock, 60000);
+        updateClock();
+
+        function generateCalendar() {
+            const now = getAdjustedTime();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const today = now.getDate();
+            
+            document.getElementById('calendar-header').innerText = `${monthNames[month]} ${year}`;
+            
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+            
+            dayNames.forEach(d => {
+                const header = document.createElement('div');
+                header.className = 'calendar-day header';
+                header.innerText = d;
+                grid.appendChild(header);
+            });
+            
+            for (let i = 0; i < firstDay; i++) {
+                const empty = document.createElement('div');
+                empty.className = 'calendar-day empty';
+                empty.innerText = '';
+                grid.appendChild(empty);
+            }
+            
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayEl = document.createElement('div');
+                dayEl.className = 'calendar-day';
+                if (day === today) dayEl.classList.add('today');
+                dayEl.innerText = day;
+                grid.appendChild(dayEl);
+            }
+        }
+
+        sysTime.onclick = (e) => {
+            e.stopPropagation();
+            calendarPanel.style.display = 'none';
+            if (timePanel.style.display === 'block') {
+                timePanel.style.display = 'none';
+            } else {
+                const now = getAdjustedTime();
+                hourInput.value = now.getHours().toString().padStart(2, '0');
+                minuteInput.value = now.getMinutes().toString().padStart(2, '0');
+                const rect = sysTime.getBoundingClientRect();
+                timePanel.style.left = (rect.left - 60) + 'px';
+                timePanel.style.top = (rect.bottom + 4) + 'px';
+                timePanel.style.display = 'block';
+            }
+        };
+
+        sysDate.onclick = (e) => {
+            e.stopPropagation();
+            timePanel.style.display = 'none';
+            if (calendarPanel.style.display === 'block') {
+                calendarPanel.style.display = 'none';
+            } else {
+                generateCalendar();
+                const rect = sysDate.getBoundingClientRect();
+                calendarPanel.style.left = (rect.left - 80) + 'px';
+                calendarPanel.style.top = (rect.bottom + 4) + 'px';
+                calendarPanel.style.display = 'block';
+            }
+        };
+
+        hourInput.oninput = () => {
+            let h = parseInt(hourInput.value) || 0;
+            if (h > 23) h = 23;
+            if (h < 0) h = 0;
+            hourInput.value = h.toString().padStart(2, '0');
+            applyTimeAdjustment();
+        };
+
+        minuteInput.oninput = () => {
+            let m = parseInt(minuteInput.value) || 0;
+            if (m > 59) m = 59;
+            if (m < 0) m = 0;
+            minuteInput.value = m.toString().padStart(2, '0');
+            applyTimeAdjustment();
+        };
+
+        function applyTimeAdjustment() {
+            const now = new Date();
+            const targetHour = parseInt(hourInput.value) || 0;
+            const targetMinute = parseInt(minuteInput.value) || 0;
+            const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), targetHour, targetMinute, 0, 0);
+            timeOffset = target - now;
+            updateClock();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!timePanel.contains(e.target) && e.target !== sysTime) {
+                timePanel.style.display = 'none';
+            }
+            if (!calendarPanel.contains(e.target) && e.target !== sysDate) {
+                calendarPanel.style.display = 'none';
+            }
+        });
+
+        document.getElementById('icon-theme').onclick = () => {
+            document.body.classList.toggle('dark-theme');
+        };
+
+        setTimeout(() => {
+            if (greeting) {
+                greeting.style.transition = 'opacity 2s';
+                greeting.style.opacity = '0';
+                setTimeout(() => greeting.remove(), 2000);
+            }
+        }, 7000);
+
+        let scrollAnimationFrame = null;
+        const scrollCooldown = 80;
+        const scrollStep = 10;
+        let lastScrollTime = 0;
+
+        document.querySelectorAll('.window-content').forEach(wc => {
+            wc.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const now = Date.now();
+                if (now - lastScrollTime < scrollCooldown) return;
+                lastScrollTime = now;
+                
+                const targetScroll = wc.scrollTop + (e.deltaY > 0 ? scrollStep : -scrollStep);
+                
+                if (scrollAnimationFrame) cancelAnimationFrame(scrollAnimationFrame);
+                
+                const startScroll = wc.scrollTop;
+                const diff = targetScroll - startScroll;
+                const startTime = performance.now();
+                const duration = 100;
+                
+                function animate(currentTime) {
+                    const elapsed = currentTime - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    const easeProgress = progress * (2 - progress);
+                    wc.scrollTop = startScroll + diff * easeProgress;
+                    
+                    if (progress < 1) {
+                        scrollAnimationFrame = requestAnimationFrame(animate);
+                    }
+                }
+                
+                scrollAnimationFrame = requestAnimationFrame(animate);
+            }, { passive: false });
+        });
+
+        function snapIconToGrid(el, x, y) {
+            const dRect = desktop.getBoundingClientRect();
+            x = Math.max(0, Math.min(x, dRect.width - GRID_SIZE));
+            y = Math.max(0, Math.min(y, dRect.height - GRID_SIZE));
+
+            const col = Math.floor((x + GRID_SIZE/2) / GRID_SIZE);
+            const row = Math.floor((y + GRID_SIZE/2) / GRID_SIZE);
+
+            let fCol = col, fRow = row;
+            const maxCols = Math.floor(dRect.width / GRID_SIZE);
+            const maxRows = Math.floor(dRect.height / GRID_SIZE);
+            
+            while (occupiedCells.has(`${fCol},${fRow}`) && occupiedCells.get(`${fCol},${fRow}`) !== el.id) {
+                fRow++;
+                if (fRow >= maxRows) { fRow = 0; fCol++; }
+                if (fCol >= maxCols) { fCol = 0; fRow = 0; break; }
+            }
+
+            const oldKey = [...occupiedCells.entries()].find(([k, v]) => v === el.id)?.[0];
+            if (oldKey) occupiedCells.delete(oldKey);
+            occupiedCells.set(`${fCol},${fRow}`, el.id);
+
+            el.style.left = (fCol * GRID_SIZE) + 'px';
+            el.style.top = (fRow * GRID_SIZE) + 'px';
+        }
+
+        icons.forEach((icon, i) => snapIconToGrid(icon, 0, i * GRID_SIZE));
+
+        function updateTaskbar() {
+            const taskbarWindows = document.getElementById('taskbar-windows');
+            taskbarWindows.innerHTML = '';
+            const windows = document.querySelectorAll('.window');
+            windows.forEach(win => {
+                if (win.style.display === 'flex' || win.dataset.minimized === 'true') {
+                    const item = document.createElement('div');
+                    item.className = 'taskbar-item';
+                    if (win === activeWindow && win.style.display === 'flex') {
+                        item.classList.add('active');
+                    }
+                    item.innerText = win.querySelector('.window-title').innerText;
+                    item.onclick = () => {
+                        if (win.style.display === 'none') {
+                            win.style.display = 'flex';
+                            win.dataset.minimized = 'false';
+                            restoreWindowState(win.id);
+                            setFocus(win);
+                            const icon = document.querySelector(`[data-win="${win.id}"]`);
+                            if (icon) icon.classList.remove('minimized-active');
+                        } else if (win === activeWindow) {
+                            minimizeWindow(win.id);
+                        } else {
+                            setFocus(win);
+                        }
+                        updateTaskbar();
+                    };
+                    taskbarWindows.appendChild(item);
+                }
+            });
+        }
+
+        document.querySelectorAll('.taskbar-app').forEach(app => {
+            app.onclick = () => {
+                const appName = app.dataset.app;
+                const winId = 'win-' + appName;
+                const win = document.getElementById(winId);
+                
+                if (!win) return;
+                
+                if (win.style.display === 'flex') {
+                    if (win === activeWindow) {
+                        minimizeWindow(winId);
+                    } else {
+                        setFocus(win);
+                    }
+                } else {
+                    win.style.display = 'flex';
+                    win.dataset.minimized = 'false';
+                    if (!windowStates[winId]) {
+                        win.style.left = '90px';
+                        win.style.top = '45px';
+                    } else {
+                        restoreWindowState(winId);
+                    }
+                    setFocus(win);
+                }
+                updateTaskbar();
+            };
+        });
+
+        function setFocus(win) {
+            if (activeWindow) activeWindow.classList.remove('active');
+            activeWindow = win;
+            if (win) {
+                win.style.zIndex = ++zIndexCounter;
+                win.classList.add('active');
+            }
+            updateTaskbar();
+        }
+
+        function saveWindowState(winId) {
+            const win = document.getElementById(winId);
+            if (!win.classList.contains('maximized')) {
+                windowStates[winId] = {
+                    left: win.style.left,
+                    top: win.style.top,
+                    width: win.style.width,
+                    height: win.style.height
+                };
+            }
+        }
+
+        function restoreWindowState(winId) {
+            const win = document.getElementById(winId);
+            const state = windowStates[winId];
+            if (state) {
+                win.style.left = state.left;
+                win.style.top = state.top;
+                win.style.width = state.width;
+                win.style.height = state.height;
+            }
+        }
+
+        function minimizeWindow(winId) {
+            const win = document.getElementById(winId);
+            saveWindowState(winId);
+            win.style.display = 'none';
+            win.dataset.minimized = 'true';
+            const icon = document.querySelector(`[data-win="${winId}"]`);
+            if (icon) icon.classList.add('minimized-active');
+            if (activeWindow === win) {
+                activeWindow = null;
+            }
+        }
+
+        function maximizeWindow(winId) {
+            const win = document.getElementById(winId);
+            if (win.classList.contains('maximized')) {
+                win.classList.remove('maximized');
+                restoreWindowState(winId);
+            } else {
+                saveWindowState(winId);
+                win.classList.add('maximized');
+            }
+        }
+
+        let mode = null; 
+        let target = null;
+        let sX, sY, iX, iY, iW, iH;
+        let hasDragged = false;
+
+        document.addEventListener('mousedown', (e) => {
+            const icon = e.target.closest('.icon');
+            const handle = e.target.closest('.resize-handle');
+            const header = e.target.closest('.window-header');
+            const win = e.target.closest('.window');
+
+            if (win) setFocus(win);
+
+            if (handle) {
+                mode = 'resize';
+                target = handle.parentElement;
+                iW = target.offsetWidth;
+                iH = target.offsetHeight;
+                hasDragged = false;
+            } else if (header) {
+                mode = 'drag';
+                target = header.parentElement;
+                iX = target.offsetLeft;
+                iY = target.offsetTop;
+                hasDragged = false;
+            } else if (icon) {
+                mode = 'drag';
+                target = icon;
+                iX = target.offsetLeft;
+                iY = target.offsetTop;
+                hasDragged = false;
+            } else { return; }
+
+            sX = e.clientX;
+            sY = e.clientY;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!target) return;
+            const dx = e.clientX - sX;
+            const dy = e.clientY - sY;
+            const dRect = desktop.getBoundingClientRect();
+
+            const totalMovement = Math.sqrt(dx * dx + dy * dy);
+            if (totalMovement > DRAG_THRESHOLD) {
+                hasDragged = true;
+                if (target.classList.contains('icon')) {
+                    target.classList.add('dragging');
+                }
+            }
+
+            if (mode === 'drag') {
+                let nX = iX + dx;
+                let nY = iY + dy;
+                if (target.classList.contains('icon')) {
+                    nX = Math.max(0, Math.min(nX, dRect.width - GRID_SIZE));
+                    nY = Math.max(0, Math.min(nY, dRect.height - GRID_SIZE));
+                } else {
+                    if (target.classList.contains('maximized')) return;
+                    nX = Math.max(-target.offsetWidth + 60, Math.min(nX, dRect.width - 60));
+                    nY = Math.max(0, Math.min(nY, dRect.height - 32));
+                }
+                target.style.left = nX + 'px';
+                target.style.top = nY + 'px';
+            } else if (mode === 'resize') {
+                if (target.classList.contains('maximized')) return;
+                const step = 8;
+                const newW = Math.max(240, Math.min(iW + Math.round(dx / step) * step, dRect.width - target.offsetLeft - 4));
+                const newH = Math.max(120, Math.min(iH + Math.round(dy / step) * step, dRect.height - target.offsetTop - 4));
+                target.style.width = newW + 'px';
+                target.style.height = newH + 'px';
+            }
+        });
+
+        document.addEventListener('mouseup', (e) => {
+            if (target && target.classList.contains('icon')) {
+                target.classList.remove('dragging');
+                snapIconToGrid(target, target.offsetLeft, target.offsetTop);
+                
+                if (!hasDragged && target.hasAttribute('data-win')) {
+                    const id = target.getAttribute('data-win');
+                    const win = document.getElementById(id);
+                    if (win.style.display === 'flex') {
+                        setFocus(win);
+                        target.classList.remove('minimized-active');
+                    } else {
+                        win.style.display = 'flex';
+                        win.dataset.minimized = 'false';
+                        if (!windowStates[id]) {
+                            win.style.left = '90px';
+                            win.style.top = '45px';
+                        } else {
+                            restoreWindowState(id);
+                        }
+                        setFocus(win);
+                        updateTaskbar();
+                    }
+                }
+            }
+            
+            if (target && target.classList.contains('window')) {
+                saveWindowState(target.id);
+            }
+            
+            target = null; 
+            mode = null;
+            hasDragged = false;
+        });
+
+        desktop.addEventListener('click', (e) => {
+            const closeBtn = e.target.closest('[data-close]');
+            if (closeBtn) {
+                const id = closeBtn.getAttribute('data-close');
+                const win = document.getElementById(id);
+                saveWindowState(id);
+                win.style.display = 'none';
+                win.dataset.minimized = 'false';
+                document.querySelector(`[data-win="${id}"]`).classList.remove('minimized-active');
+                if (activeWindow === win) {
+                    activeWindow = null;
+                }
+                updateTaskbar();
+            }
+
+            const minBtn = e.target.closest('[data-min]');
+            if (minBtn) {
+                const id = minBtn.getAttribute('data-min');
+                minimizeWindow(id);
+                updateTaskbar();
+            }
+
+            const maxBtn = e.target.closest('[data-max]');
+            if (maxBtn) {
+                const id = maxBtn.getAttribute('data-max');
+                maximizeWindow(id);
+            }
+        });
+
+        const terminalInput = document.getElementById('terminal-input');
+        const terminalOutput = document.getElementById('terminal-output');
+        
+        terminalInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const cmd = terminalInput.value.trim().toLowerCase();
+                terminalOutput.innerHTML += `$ ${terminalInput.value}<br>`;
+                
+                if (cmd === 'help') {
+                    terminalOutput.innerHTML += 'Available commands:<br>  help - Show this message<br>  about - About me<br>  projects - List projects<br>  skills - List skills<br>  contact - Contact info<br>  clear - Clear terminal<br><br>';
+                } else if (cmd === 'about') {
+                    terminalOutput.innerHTML += 'Nikhil Verma<br>Computer Science undergraduate<br>Backend & AI-driven applications<br><br>';
+                } else if (cmd === 'projects') {
+                    terminalOutput.innerHTML += '1. Fruit Ninja - AI Hand Controlled<br>2. NarrateIt - Manga Narrator<br>3. NagarMitram - Civic Issue Platform<br><br>';
+                } else if (cmd === 'skills') {
+                    terminalOutput.innerHTML += 'Python, Java, C++, JavaScript<br>PyTorch, OpenCV, Flask, FastAPI<br>MySQL, MongoDB, Git<br><br>';
+                } else if (cmd === 'contact') {
+                    terminalOutput.innerHTML += 'Email: devnickverma@gmail.com<br>GitHub: github.com/devnickverma<br>LinkedIn: linkedin.com/in/devnickverma<br><br>';
+                } else if (cmd === 'clear') {
+                    terminalOutput.innerHTML = '';
+                } else if (cmd) {
+                    terminalOutput.innerHTML += `Command not found: ${cmd}<br>Type 'help' for available commands<br><br>`;
+                }
+                
+                terminalInput.value = '';
+                const termContent = document.getElementById('terminal-content');
+                termContent.scrollTop = termContent.scrollHeight;
+            }
+        });
+
+        const notesTextarea = document.getElementById('notes-textarea');
+        notesTextarea.value = localStorage.getItem('portfolio-notes') || '';
+        
+        notesTextarea.addEventListener('input', () => {
+            localStorage.setItem('portfolio-notes', notesTextarea.value);
+        });
+
+        document.getElementById('theme-toggle-btn').onclick = () => {
+            document.body.classList.toggle('dark-theme');
+        };
+
+        window.onresize = () => {
+            occupiedCells.clear();
+            icons.forEach((icon, i) => snapIconToGrid(icon, 0, i * GRID_SIZE));
+        };
+    </script>
+</body>
+</html>
